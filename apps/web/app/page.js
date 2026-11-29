@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";\nimport { useDispatch, useSelector } from "react-redux";\nimport { addNote, editNote, fetchNotes, removeNote } from "../store/notesSlice";
 
 const API_URL = "/api";
 const COLORS = ["#f7f2e8", "#edf4ef", "#eef2f8", "#f5edf5", "#f8eee9"];
@@ -19,7 +19,7 @@ async function readResponse(res) {
 }
 
 export default function Home() {
-  const [notes, setNotes] = useState([]);
+  const dispatch = useDispatch();\n  const notes = useSelector((state) => state.notes.items);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
