@@ -28,7 +28,7 @@ export default function Home() {
   const [editing, setEditing] = useState(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false);\n  const [stats, setStats] = useState(null);
 
   async function loadNotes() {
     setLoading(true);
@@ -47,7 +47,7 @@ export default function Home() {
     }
   }
 
-  useEffect(() => { loadNotes(); }, []);
+  useEffect(() => {\n    loadNotes();\n    fetch(API_URL + "/notes/stats").then(readResponse).then((json) => {\n      if (json.success) setStats(json.data.summary);\n    }).catch(() => {});\n  }, []);
 
   const filtered = useMemo(() => notes.filter((note) =>
     (note.title + " " + note.content).toLowerCase().includes(query.toLowerCase())
@@ -116,7 +116,7 @@ export default function Home() {
           <p className="intro-copy">A home for your ideas, reminders, and everything in between.</p>
         </div>
 
-        <div className="toolbar">
+        <div className="stats-row">\n          <div className="stat-card"><span>Notes saved</span><strong>{stats?.totalNotes ?? notes.length}</strong></div>\n          <div className="stat-card"><span>Characters written</span><strong>{(stats?.totalCharacters ?? 0).toLocaleString("en-IN")}</strong></div>\n          <div className="stat-card"><span>Avg. note length</span><strong>{(stats?.averageCharacters ?? 0).toLocaleString("en-IN")} <small>chars</small></strong></div>\n        </div>\n\n        <div className="toolbar">
           <label className="search-box">
             <span className="search-icon">⌕</span>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
