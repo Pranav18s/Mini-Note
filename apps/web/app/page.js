@@ -160,7 +160,7 @@ export default function Home() {
           <div className="modal-header"><span>{editing ? "EDIT NOTE" : "NEW NOTE"}</span><button type="button" onClick={() => setModal(false)} aria-label="Close">×</button></div>
           <input className="title-input" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus maxLength={120} required />
           <textarea placeholder="Write something..." value={content} onChange={(e) => setContent(e.target.value)} rows={9} required />
-          <div className="modal-footer"><span>{content.length} characters</span><div><button className="cancel-button" type="button" onClick={() => setModal(false)}>Cancel</button><button className="new-note-button" disabled={saving || !title.trim() || !content.trim()} type="submit">{saving ? "Saving…" : editing ? "Save changes" : "Create note"}</button></div></div>
+          <div className="modal-error" role="alert">{modal && error && !saving ? error : ""}</div><div className="modal-footer"><span>{content.length} characters</span><div><button className="cancel-button" type="button" onClick={() => setModal(false)}>Cancel</button><button className="new-note-button" disabled={saving || !title.trim() || !content.trim()} type="submit">{saving ? "Saving…" : editing ? "Save changes" : "Create note"}</button></div></div>
         </form>
       </div>}
     </main>
