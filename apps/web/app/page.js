@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import { addNote, editNote, fetchNotes, removeNote as deleteNote } from "../store/notesSlice";
 
@@ -35,8 +36,7 @@ export default function Home() {
   const [saving, setSaving] = useState(false);
   const [stats, setStats] = useState(null);
 
-  async function loadNotes() {
-    setError("");
+  const loadNotes = useCallback(async () => {
     try {
       await dispatch(fetchNotes()).unwrap();
       setApiStatus("connected");
@@ -44,17 +44,21 @@ export default function Home() {
       setApiStatus("offline");
       setError(typeof err === "string" ? err : err.message || "Could not connect to the API. Check that the server is running.");
     }
-  }
+  }, [dispatch]);
 
   useEffect(() => {
     loadNotes();
-    fetch(API_URL + "/notes/stats")
-      .then(readResponse)
-      .then((json) => {
+    async function loadStats() {
+      try {
+        const response = await fetch(API_URL + "/notes/stats");
+        const json = await readResponse(response);
         if (json.success) setStats(json.data.summary);
-      })
-      .catch(() => {});
-  }, []);
+      } catch {
+        // Stats are optional; the notes list remains usable without them.
+      }
+    }
+    loadStats();
+  }, [loadNotes]);
 
   const filtered = useMemo(
     () => notes.filter((note) => (note.title + " " + note.content).toLowerCase().includes(query.toLowerCase())),
@@ -118,7 +122,7 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <a className="brand" href="/" aria-label="Notes home"><span className="brand-mark">n.</span><span>notes</span></a>
+        <Link className="brand" href="/" aria-label="Notes home"><span className="brand-mark">n.</span><span>notes</span></Link>
         <div className="header-right">
           <span className={"connection " + apiStatus}><i />{apiStatus === "connected" ? "Connected" : apiStatus === "checking" ? "Connecting" : "Offline"}</span>
           <button className="new-note-button" onClick={openNew}><span>＋</span> New note</button>
