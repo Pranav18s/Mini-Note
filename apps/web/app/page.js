@@ -39,6 +39,7 @@ export default function Home() {
   const loadNotes = useCallback(async () => {
     try {
       await dispatch(fetchNotes()).unwrap();
+      setError("");
       setApiStatus("connected");
     } catch (err) {
       setApiStatus("offline");
