@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";\nimport { useDispatch, useSelector } from "react-redux";\nimport { addNote, editNote, fetchNotes, removeNote } from "../store/notesSlice";
+import { useEffect, useMemo, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { addNote, editNote, fetchNotes, removeNote as deleteNote } from "../store/notesSlice";
 
 const API_URL = "/api";
 const COLORS = ["#f7f2e8", "#edf4ef", "#eef2f8", "#f5edf5", "#f8eee9"];
@@ -19,46 +21,60 @@ async function readResponse(res) {
 }
 
 export default function Home() {
-  const dispatch = useDispatch();\n  const notes = useSelector((state) => state.notes.items);
+  const dispatch = useDispatch();
+  const notes = useSelector((state) => state.notes.items);
+  const status = useSelector((state) => state.notes.status);
+  const storeError = useSelector((state) => state.notes.error);
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [apiStatus, setApiStatus] = useState("checking");
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [saving, setSaving] = useState(false);\n  const [stats, setStats] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [stats, setStats] = useState(null);
 
   async function loadNotes() {
-    setLoading(true);
     setError("");
     try {
-      const res = await fetch(API_URL + "/notes", { cache: "no-store" });
-      const json = await readResponse(res);
-      if (!res.ok) throw new Error(json.message || "Unable to load notes.");
-      setNotes(Array.isArray(json.data) ? json.data : []);
+      await dispatch(fetchNotes()).unwrap();
       setApiStatus("connected");
     } catch (err) {
       setApiStatus("offline");
-      setError(err.message || "Could not connect to the API. Check that the server is running.");
-    } finally {
-      setLoading(false);
+      setError(typeof err === "string" ? err : err.message || "Could not connect to the API. Check that the server is running.");
     }
   }
 
-  useEffect(() => {\n    loadNotes();\n    fetch(API_URL + "/notes/stats").then(readResponse).then((json) => {\n      if (json.success) setStats(json.data.summary);\n    }).catch(() => {});\n  }, []);
+  useEffect(() => {
+    loadNotes();
+    fetch(API_URL + "/notes/stats")
+      .then(readResponse)
+      .then((json) => {
+        if (json.success) setStats(json.data.summary);
+      })
+      .catch(() => {});
+  }, []);
 
-  const filtered = useMemo(() => notes.filter((note) =>
-    (note.title + " " + note.content).toLowerCase().includes(query.toLowerCase())
-  ), [notes, query]);
+  const filtered = useMemo(
+    () => notes.filter((note) => (note.title + " " + note.content).toLowerCase().includes(query.toLowerCase())),
+    [notes, query]
+  );
 
   function openNew() {
-    setEditing(null); setTitle(""); setContent(""); setError(""); setModal(true);
+    setEditing(null);
+    setTitle("");
+    setContent("");
+    setError("");
+    setModal(true);
   }
 
   function openEdit(note) {
-    setEditing(note); setTitle(note.title); setContent(note.content); setError(""); setModal(true);
+    setEditing(note);
+    setTitle(note.title);
+    setContent(note.content);
+    setError("");
+    setModal(true);
   }
 
   async function saveNote(event) {
@@ -66,36 +82,36 @@ export default function Home() {
     const cleanTitle = title.trim();
     const cleanContent = content.trim();
     if (!cleanTitle || !cleanContent) return;
-    setSaving(true); setError("");
+    setSaving(true);
+    setError("");
     try {
-      const res = await fetch(editing ? API_URL + "/notes/" + editing._id : API_URL + "/notes", {
-        method: editing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: cleanTitle, content: cleanContent }),
-      });
-      const json = await readResponse(res);
-      if (!res.ok) throw new Error(json.message || "Unable to save note.");
+      if (editing) {
+        await dispatch(editNote({ id: editing._id, title: cleanTitle, content: cleanContent })).unwrap();
+      } else {
+        await dispatch(addNote({ title: cleanTitle, content: cleanContent })).unwrap();
+      }
       setModal(false);
-      await loadNotes();
+      setApiStatus("connected");
+      const statsResponse = await fetch(API_URL + "/notes/stats").then(readResponse);
+      if (statsResponse.success) setStats(statsResponse.data.summary);
     } catch (err) {
-      setError(err.message || "Unable to save note. Check your API connection.");
+      setError(typeof err === "string" ? err : err.message || "Unable to save note. Check your API connection.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function removeNote(note) {
+  async function handleDelete(note) {
     if (!window.confirm("Delete this note?")) return;
     setError("");
     try {
-      const res = await fetch(API_URL + "/notes/" + note._id, { method: "DELETE" });
-      const json = await readResponse(res);
-      if (!res.ok) throw new Error(json.message || "Unable to delete note.");
-      setNotes((current) => current.filter((item) => item._id !== note._id));
+      await dispatch(deleteNote(note._id)).unwrap();
       setApiStatus("connected");
+      const statsResponse = await fetch(API_URL + "/notes/stats").then(readResponse);
+      if (statsResponse.success) setStats(statsResponse.data.summary);
     } catch (err) {
       setApiStatus("offline");
-      setError(err.message || "Unable to delete note. Check your API connection.");
+      setError(typeof err === "string" ? err : err.message || "Unable to delete note. Check your API connection.");
     }
   }
 
@@ -116,7 +132,13 @@ export default function Home() {
           <p className="intro-copy">A home for your ideas, reminders, and everything in between.</p>
         </div>
 
-        <div className="stats-row">\n          <div className="stat-card"><span>Notes saved</span><strong>{stats?.totalNotes ?? notes.length}</strong></div>\n          <div className="stat-card"><span>Characters written</span><strong>{(stats?.totalCharacters ?? 0).toLocaleString("en-IN")}</strong></div>\n          <div className="stat-card"><span>Avg. note length</span><strong>{(stats?.averageCharacters ?? 0).toLocaleString("en-IN")} <small>chars</small></strong></div>\n        </div>\n\n        <div className="toolbar">
+        <div className="stats-row">
+          <div className="stat-card"><span>Notes saved</span><strong>{stats?.totalNotes ?? notes.length}</strong></div>
+          <div className="stat-card"><span>Characters written</span><strong>{(stats?.totalCharacters ?? 0).toLocaleString("en-IN")}</strong></div>
+          <div className="stat-card"><span>Avg. note length</span><strong>{(stats?.averageCharacters ?? 0).toLocaleString("en-IN")} <small>chars</small></strong></div>
+        </div>
+
+        <div className="toolbar">
           <label className="search-box">
             <span className="search-icon">⌕</span>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
@@ -125,9 +147,9 @@ export default function Home() {
           <span className="results-label">{query ? filtered.length + " results" : "Recently updated"}</span>
         </div>
 
-        {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={loadNotes}>Retry</button></div>}
+        {(error || storeError) && <div className="error-banner" role="alert"><span>{error || storeError}</span><button onClick={loadNotes}>Retry</button></div>}
 
-        {loading ? (
+        {status === "loading" ? (
           <div className="notes-grid">{[1, 2, 3, 4].map((n) => <div className="skeleton" key={n} />)}</div>
         ) : filtered.length === 0 ? (
           <div className="empty-state">
@@ -142,7 +164,7 @@ export default function Home() {
               <article className="note-card" key={note._id} style={{ "--card-color": COLORS[index % COLORS.length] }}>
                 <div className="card-meta"><span>{formatDate(note.updatedAt || note.createdAt)}</span><div className="card-actions">
                   <button title="Edit note" aria-label="Edit note" onClick={() => openEdit(note)}>✎</button>
-                  <button title="Delete note" aria-label="Delete note" onClick={() => removeNote(note)}>×</button>
+                  <button title="Delete note" aria-label="Delete note" onClick={() => handleDelete(note)}>×</button>
                 </div></div>
                 <button className="note-open" onClick={() => openEdit(note)} aria-label={"Open " + note.title}>
                   <h2>{note.title}</h2><p>{note.content}</p>
