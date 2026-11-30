@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Note from "../models/Note.js";
+import { validateNoteInput } from "../utils/noteValidation.js";
 
 export async function getNotes(req, res, next) {
   try {
@@ -72,9 +73,9 @@ export async function getNoteStats(req, res, next) {
 export async function createNote(req, res, next) {
   try {
     const { title, content } = req.body ?? {};
-    if (typeof title !== "string" || !title.trim()) return res.status(400).json({ success: false, message: "A valid title is required" });
-    if (typeof content !== "string" || !content.trim()) return res.status(400).json({ success: false, message: "Note content is required" });
-    const note = await Note.create({ title: title.trim(), content: content.trim() });
+    const validation = validateNoteInput(title, content);
+    if (!validation.valid) return res.status(400).json({ success: false, message: validation.message });
+    const note = await Note.create(validation.data);
     res.status(201).json({ success: true, message: "Note created successfully", data: note });
   } catch (error) { next(error); }
 }
@@ -84,9 +85,9 @@ export async function updateNote(req, res, next) {
     const { id } = req.params;
     const { title, content } = req.body ?? {};
     if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ success: false, message: "Invalid note ID" });
-    if (typeof title !== "string" || !title.trim()) return res.status(400).json({ success: false, message: "A valid title is required" });
-    if (typeof content !== "string" || !content.trim()) return res.status(400).json({ success: false, message: "Note content is required" });
-    const note = await Note.findByIdAndUpdate(id, { title: title.trim(), content: content.trim() }, { new: true, runValidators: true });
+    const validation = validateNoteInput(title, content);
+    if (!validation.valid) return res.status(400).json({ success: false, message: validation.message });
+    const note = await Note.findByIdAndUpdate(id, validation.data, { new: true, runValidators: true });
     if (!note) return res.status(404).json({ success: false, message: "Note not found" });
     res.status(200).json({ success: true, message: "Note updated successfully", data: note });
   } catch (error) { next(error); }
