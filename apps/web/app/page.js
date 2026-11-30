@@ -48,7 +48,13 @@ export default function Home() {
   }, [dispatch]);
 
   useEffect(() => {
-    loadNotes();
+    dispatch(fetchNotes()).unwrap().then(() => {
+      setError("");
+      setApiStatus("connected");
+    }).catch((err) => {
+      setApiStatus("offline");
+      setError(typeof err === "string" ? err : err.message || "Could not connect to the API. Check that the server is running.");
+    });
     async function loadStats() {
       try {
         const response = await fetch(API_URL + "/notes/stats");
@@ -59,7 +65,7 @@ export default function Home() {
       }
     }
     loadStats();
-  }, [loadNotes]);
+  }, [dispatch]);
 
   const filtered = useMemo(
     () => notes.filter((note) => (note.title + " " + note.content).toLowerCase().includes(query.toLowerCase())),
