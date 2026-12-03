@@ -1,40 +1,42 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import api, { getApiErrorMessage } from "../lib/api";
 
-const API = "/api/notes";
+const API = "/notes";
 
-async function parseResponse(response) {
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(json.message || "Request failed");
-  return json.data;
-}
-
-export const fetchNotes = createAsyncThunk("notes/fetchAll", async () => {
-  const response = await fetch(API, { cache: "no-store" });
-  return parseResponse(response);
+export const fetchNotes = createAsyncThunk("notes/fetchAll", async (_, { rejectWithValue }) => {
+  try {
+    const response = await api.get(API);
+    return response.data.data;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, "Unable to load notes"));
+  }
 });
 
-export const addNote = createAsyncThunk("notes/create", async (note) => {
-  const response = await fetch(API, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(note),
-  });
-  return parseResponse(response);
+export const addNote = createAsyncThunk("notes/create", async (note, { rejectWithValue }) => {
+  try {
+    const response = await api.post(API, note);
+    return response.data.data;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, "Unable to create note"));
+  }
 });
 
-export const editNote = createAsyncThunk("notes/update", async ({ id, ...note }) => {
-  const response = await fetch(API + "/" + id, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(note),
-  });
-  return parseResponse(response);
+export const editNote = createAsyncThunk("notes/update", async ({ id, ...note }, { rejectWithValue }) => {
+  try {
+    const response = await api.put(API + "/" + id, note);
+    return response.data.data;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, "Unable to update note"));
+  }
 });
 
-export const removeNote = createAsyncThunk("notes/delete", async (id) => {
-  const response = await fetch(API + "/" + id, { method: "DELETE" });
-  await parseResponse(response);
-  return id;
+export const removeNote = createAsyncThunk("notes/delete", async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(API + "/" + id);
+    return id;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, "Unable to delete note"));
+  }
 });
 
 const notesSlice = createSlice({
@@ -47,7 +49,7 @@ const notesSlice = createSlice({
     builder
       .addCase(fetchNotes.pending, (state) => { state.status = "loading"; state.error = null; })
       .addCase(fetchNotes.fulfilled, (state, action) => { state.items = action.payload; state.status = "succeeded"; })
-      .addCase(fetchNotes.rejected, (state, action) => { state.status = "failed"; state.error = action.error.message; })
+      .addCase(fetchNotes.rejected, (state, action) => { state.status = "failed"; state.error = action.payload || action.error.message; })
       .addCase(addNote.fulfilled, (state, action) => { state.items.unshift(action.payload); })
       .addCase(editNote.fulfilled, (state, action) => {
         const index = state.items.findIndex((note) => note._id === action.payload._id);
