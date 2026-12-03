@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import { addNote, editNote, fetchNotes, removeNote as deleteNote } from "../store/notesSlice";
+import api, { getApiErrorMessage } from "../lib/api";
 
-const API_URL = "/api";
 const COLORS = ["#f7f2e8", "#edf4ef", "#eef2f8", "#f5edf5", "#f8eee9"];
 
 function formatDate(date) {
@@ -15,10 +15,6 @@ function formatDate(date) {
     month: "short",
     year: "numeric",
   });
-}
-
-async function readResponse(res) {
-  return res.json().catch(() => ({}));
 }
 
 export default function Home() {
@@ -57,9 +53,8 @@ export default function Home() {
     });
     async function loadStats() {
       try {
-        const response = await fetch(API_URL + "/notes/stats");
-        const json = await readResponse(response);
-        if (json.success) setStats(json.data.summary);
+        const response = await api.get("/notes/stats");
+        if (response.data.success) setStats(response.data.data.summary);
       } catch {
         // Stats are optional; the notes list remains usable without them.
       }
@@ -103,10 +98,10 @@ export default function Home() {
       }
       setModal(false);
       setApiStatus("connected");
-      const statsResponse = await fetch(API_URL + "/notes/stats").then(readResponse);
-      if (statsResponse.success) setStats(statsResponse.data.summary);
+      const statsResponse = await api.get("/notes/stats");
+      if (statsResponse.data.success) setStats(statsResponse.data.data.summary);
     } catch (err) {
-      setError(typeof err === "string" ? err : err.message || "Unable to save note. Check your API connection.");
+      setError(typeof err === "string" ? err : getApiErrorMessage(err, "Unable to save note. Check your API connection."));
     } finally {
       setSaving(false);
     }
@@ -118,11 +113,11 @@ export default function Home() {
     try {
       await dispatch(deleteNote(note._id)).unwrap();
       setApiStatus("connected");
-      const statsResponse = await fetch(API_URL + "/notes/stats").then(readResponse);
-      if (statsResponse.success) setStats(statsResponse.data.summary);
+      const statsResponse = await api.get("/notes/stats");
+      if (statsResponse.data.success) setStats(statsResponse.data.data.summary);
     } catch (err) {
       setApiStatus("offline");
-      setError(typeof err === "string" ? err : err.message || "Unable to delete note. Check your API connection.");
+      setError(typeof err === "string" ? err : getApiErrorMessage(err, "Unable to delete note. Check your API connection."));
     }
   }
 
