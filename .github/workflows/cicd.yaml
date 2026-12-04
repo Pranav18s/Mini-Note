@@ -1,0 +1,129 @@
+
+name: Mini Notes App CI
+
+on:
+  push:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # JOB 1: FRONTEND + BACKEND QUALITY CHECKS
+
+  quality:
+    name: Lint, Unit Tests and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Frontend ESLint
+        run: npm run lint --workspace=apps/web
+
+      - name: Check Backend JavaScript Syntax
+        run: |
+          find apps/api/src -type f -name "*.js" -print0 | xargs -0 -r -n1 node --check
+
+      - name: Run Backend Unit Tests
+        run: npx vitest run apps/api/src/utils/noteValidation.test.js
+
+      - name: Build Frontend
+        run: npm run build --workspace=apps/web
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+
+  # JOB 2: MONGODB + API + PLAYWRIGHT E2E TESTS
+
+  e2e:
+    name: MongoDB and Playwright E2E Tests
+    runs-on: ubuntu-latest
+    needs: quality
+
+    env:
+      PORT: 5000
+      MONGODB_URI: mongodb://127.0.0.1:27017/mini_notes_ci
+
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start API and Run Playwright Tests
+        run: |
+          set -e
+
+          node apps/api/src/server.js > api.log 2>&1 &
+          API_PID=$!
+
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+
+          echo "Waiting for API and MongoDB connection..."
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5000/api/health > /dev/null; then
+              echo "API and MongoDB are ready."
+              break
+            fi
+
+            if [ "$attempt" -eq 30 ]; then
+              echo "API failed to start."
+              cat api.log
+              exit 1
+            fi
+
+            sleep 2
+          done
+
+          npx playwright test
+
+      - name: Upload Playwright Test Reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
