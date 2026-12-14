@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mini-notes-web
+  namespace: mini-notes
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mini-notes-web
+  template:
+    metadata:
+      labels:
+        app: mini-notes-web
+    spec:
+      containers:
+        - name: web
+          image: mini-notes-web:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "768Mi"
+              cpu: "500m"
