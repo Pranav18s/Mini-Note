@@ -15,8 +15,8 @@ spec:
     spec:
       containers:
         - name: web
-          image: mini-notes-web:local
-          imagePullPolicy: Never
+          image: pranavyez/mini-notes-web:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 3000
           resources:

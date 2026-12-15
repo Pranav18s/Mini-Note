@@ -16,8 +16,8 @@ spec:
     spec:
       containers:
         - name: api
-          image: mini-notes-api:local
-          imagePullPolicy: Never
+          image: pranavyez/mini-notes-api:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 5000
           env:
