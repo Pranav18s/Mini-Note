@@ -1,11 +1,25 @@
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const apiBaseUrl =
+  process.env.NODE_ENV === "development"
+    ? "http://127.0.0.1:5000"
+    : process.env.API_INTERNAL_URL || "http://api:5000";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Keep API requests same-origin in the browser. Next.js forwards them to Express.
+  output: "standalone",
+
+  outputFileTracingRoot: path.join(__dirname, "../../"),
+
   async rewrites() {
     return [
       {
         source: "/api/:path*",
-        destination: "http://127.0.0.1:5000/api/:path*",
+        destination: `${apiBaseUrl}/api/:path*`,
       },
     ];
   },
@@ -13,9 +27,11 @@ const nextConfig = {
   experimental: {
     agentFeedback: true,
   },
+
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+
   turbopack: {
     rules: {
       "*.css": {

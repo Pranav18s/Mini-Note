@@ -1,0 +1,36 @@
+
+# Stage 1: Install production dependencies
+FROM node:22-alpine AS deps
+
+WORKDIR /app
+
+# Copy root workspace manifests
+COPY package.json package-lock.json ./
+
+# Copy workspace package manifests
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/web/package.json ./apps/web/package.json
+
+# Install production dependencies
+RUN npm ci --workspace=apps/api --omit=dev
+
+
+# Stage 2: Create the production image
+FROM node:22-alpine AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=5000
+
+# Copy installed dependencies
+COPY --from=deps /app/node_modules ./node_modules
+
+# Copy API application files
+COPY package.json ./
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/api/src ./apps/api/src
+
+EXPOSE 5000
+
+CMD ["node", "apps/api/src/server.js"]
