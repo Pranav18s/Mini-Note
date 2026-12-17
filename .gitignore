@@ -7,3 +7,7 @@ node_modules/
 **/.next/
 dist/
 coverage/
+# Local Jenkins credentials - never commit
+/jenk-doc-pass.txt
+/jenkins-token.txt
+/pass.txt
